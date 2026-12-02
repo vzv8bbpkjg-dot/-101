@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fff2f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="グミポン">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<title>ぷにぷにグミポン！</title>
+<style>
+:root{--ink:#765b79;--accent:#ef83b0;--bg1:#fff2f8;--bg2:#eff4ff;--panel:#ffffffdc}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:ui-rounded,"Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;color:var(--ink);background:linear-gradient(145deg,var(--bg1),var(--bg2));touch-action:manipulation}
+body{display:flex;flex-direction:column}
+header{z-index:2;text-align:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 5px}
+h1{margin:0;color:var(--accent);font-size:clamp(21px,5.5vw,29px);font-weight:950;letter-spacing:.04em;text-shadow:0 2px #fff}
+.subtitle{font-size:10px;color:#a58ca9}
+.hud{display:flex;justify-content:center;gap:7px;margin:7px auto 0}
+.stat{background:#ffffffd9;border:1px solid #fff;border-radius:16px;padding:5px 12px;min-width:76px;box-shadow:0 3px 10px #bda5c52a}
+.stat small{display:block;font-size:9px;color:#a58ca9}.stat b{font-size:17px;font-variant-numeric:tabular-nums}
+#stage{position:relative;flex:1;min-height:0;margin:5px 9px 8px;border:2px solid #fff;border-radius:24px;overflow:hidden;background:linear-gradient(155deg,#ffffffa8,#f7f0ff99);box-shadow:inset 0 0 28px #fff9,0 8px 22px #bca4c52a}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#hint{position:absolute;top:9px;left:0;right:0;text-align:center;color:#ad91b1;font-size:11px;pointer-events:none;text-shadow:0 1px #fff}
+#toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-weight:950;font-size:clamp(23px,7vw,36px);color:#f078ad;text-shadow:0 2px #fff,0 5px 12px #fff;opacity:0;pointer-events:none;white-space:nowrap}
+#toast.show{animation:toast .7s ease-out}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-35%) scale(.5)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-85%) scale(1)}}
+.bottom{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 8px calc(env(safe-area-inset-bottom) + 9px)}
+button,select{font:700 11px inherit;color:#795f7e;background:#fff;border:1px solid #f2e5f1;border-radius:17px;padding:8px 11px;box-shadow:0 3px 0 #e8d8e9;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #e8d8e9}
+button.primary{background:linear-gradient(135deg,#ffa9cb,#ffc8dc);color:white;border:0;box-shadow:0 3px 0 #e78db5}
+#overlay,.modal{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#fff9;backdrop-filter:blur(6px);padding:18px}
+.panel{width:min(100%,340px);max-height:90%;overflow:auto;background:linear-gradient(145deg,#fff,#fff1f7);border:2px solid white;border-radius:25px;padding:21px 18px;text-align:center;box-shadow:0 12px 35px #b99fbd40}
+.panel h2{color:#ed79aa;margin:0 0 8px;font-size:23px}
+.panel p{font-size:12px;line-height:1.7;color:#997f9d;margin:0 0 14px}
+.panel button{font-size:14px;padding:11px 23px}
+.hidden{display:none!important}
+.menurow{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin:9px 0}
+.menurow button{padding:8px 10px}
+.collectionGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:13px 0}
+.specimen{background:#fff;border:1px solid #f4e5f1;border-radius:13px;padding:7px 2px;font-size:10px}
+.specimen .emoji{font-size:25px;display:block}.locked{filter:grayscale(1);opacity:.35}
+.modal .panel{text-align:left}.modal .panel h2{text-align:center}
+.closeRow{text-align:center;margin-top:12px}
+#modeLabel{font-size:10px;color:#a58ca9;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+<h1>ぷにぷにグミポン！</h1><div class="subtitle">グミ玉をタップして、ぽよんっと弾けさせよう ♡</div>
+<div class="hud">
+ <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+ <div class="stat"><small>COMBO</small><b id="combo">0</b></div>
+ <div class="stat"><small>TIME</small><b id="time">∞</b></div>
+ <div class="stat"><small>POP!</small><b id="popped">0</b></div>
+</div><div id="modeLabel">リラックスモード</div>
+</header>
+<div id="stage"><canvas id="game"></canvas><div id="hint">好きなグミをタップ！ 大きなグミは高得点 ✨</div><div id="toast">ぷにっ！</div></div>
+<div class="bottom">
+ <button id="modeBtn">🎮 モード</button><button id="themeBtn">🎨 背景</button><button id="bookBtn">📖 グミ図鑑</button>
+ <button id="soundBtn">♪ 音 ON</button><button id="pauseBtn">Ⅱ 停止</button><button id="resetBtn" class="primary">↻ リセット</button>
+</div>
+<div id="overlay">
+ <div class="panel">
+  <h2>ぷにぷにグミポン！</h2>
+  <p>カラフルなグミ玉がポンポン跳ね回るよ！<br>タップして弾けさせよう。形や色の違うグミを集めて図鑑を完成させてね。<br><b>大きなグミ・レアグミは高得点♪</b></p>
+  <div class="menurow"><button data-mode="relax">🌷 リラックス</button><button data-mode="timed">⏱ 60秒</button><button data-mode="target">🏆 目標スコア</button></div>
+  <button id="playBtn" class="primary">あそぶ！</button>
+ </div>
+</div>
+<div id="modal" class="modal hidden"><div class="panel"><h2 id="modalTitle">グミ図鑑</h2><div id="modalBody"></div><div class="closeRow"><button id="closeModal" class="primary">とじる</button></div></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),stage=document.getElementById('stage');
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1,balls=[],particles=[],waves=[],score=0,combo=0,popped=0,lastPop=0,lastTime=0,spawnClock=0;
+let running=false,paused=false,soundOn=true,audio=null,mode='relax',remaining=60,gameEnded=false,selectedTheme=0,soundType='pop';
+const themes=[
+ {name:'ゆめかわ',a:'#fff1f8',b:'#edf3ff',glow:'#ffffff'},
+ {name:'星空',a:'#25254c',b:'#514779',glow:'#c6baff'},
+ {name:'キャンディ',a:'#fff0d9',b:'#ffe1ed',glow:'#fff9d9'},
+ {name:'海の中',a:'#dffaff',b:'#d9eaff',glow:'#ffffff'}
+];
+const kinds=['まる','ハート','スター','スクエア'];
+const kindIcons=['●','♥','★','■'];
+const colors=[['#ff8fbd','#ffcee0'],['#7ed9ef','#d5f7ff'],['#b69aff','#e4d9ff'],['#ffd36e','#fff0b8'],['#82d9ad','#d5f8e5'],['#ff9c83','#ffd8cb'],['#82aaff','#dce7ff']];
+const discovered=new Set();
+const rand=(a,b)=>a+Math.random()*(b-a);
+function resize(){let r=stage.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(!balls.length)for(let i=0;i<16;i++)addBall();}
+function addBall(x,y,r){r=r||rand(15,38);let rare=Math.random()<.075;let c=colors[Math.floor(Math.random()*colors.length)];balls.push({x:x??rand(r,W-r),y:y??rand(r,H-r),r,vx:rand(-145,145),vy:rand(-145,145),c,phase:rand(0,7),squish:0,kind:Math.floor(Math.random()*kinds.length),rare,spin:rand(-.7,.7)});}
+function updateHud(){ $('score').textContent=score;$('combo').textContent=combo;$('popped').textContent=popped;$('time').textContent=mode==='relax'?'∞':Math.max(0,Math.ceil(remaining))+'s';$('modeLabel').textContent=mode==='relax'?'リラックスモード':mode==='timed'?'60秒チャレンジ':'目標スコア 1,000';}
+function tone(freq=520,duration=.1,type='sine'){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);o.frequency.exponentialRampToValueAtTime(Math.max(90,freq*.58),audio.currentTime+duration);g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.12,audio.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+duration);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration+.02)}catch(e){}}
+function burst(b){let n=Math.round(12+b.r*.55);for(let i=0;i<n;i++){let a=rand(0,Math.PI*2),s=rand(70,280);particles.push({x:b.x,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.35,.8),max:.8,r:rand(2,5),c:b.rare?'#fff':b.c[0],star:Math.random()<.45});}waves.push({x:b.x,y:b.y,r:4,max:b.r*(b.rare?5:2.5),life:.35});}
+function showToast(t){$('toast').textContent=t;$('toast').classList.remove('show');void $('toast').offsetWidth;$('toast').classList.add('show');}
+function popAt(x,y){let idx=-1,best=Infinity;for(let i=balls.length-1;i>=0;i--){let b=balls[i],d=Math.hypot(x-b.x,y-b.y);if(d<b.r*1.15&&d<best){idx=i;best=d;}}if(idx<0)return;
+let b=balls.splice(idx,1)[0];burst(b);let now=performance.now();combo=now-lastPop<1250?combo+1:1;lastPop=now;
+let pts=Math.round(10+b.r*1.35)+(combo>1?combo*4:0)+(b.rare?100:0);score+=pts;popped++;discovered.add((b.rare?'レア・':'')+kinds[b.kind]);updateHud();tone(b.rare?980:440+b.r*8,.13,b.rare?'triangle':'sine');
+showToast(b.rare?'✨ レアグミ！ +'+pts:combo>=3?combo+' COMBO! +'+pts:['ぷにっ！','ポンッ！','ぽよん♪'][Math.floor(Math.random()*3)]);
+// Large gummies create a satisfying chain pop.
+if(b.r>31){for(let i=balls.length-1;i>=0;i--){let o=balls[i];if(Math.hypot(o.x-b.x,o.y-b.y)<b.r*1.25){balls.splice(i,1);burst(o);score+=Math.round(8+o.r);popped++;discovered.add((o.rare?'レア・':'')+kinds[o.kind]);}}for(let i=0;i<2;i++)addBall(b.x+rand(-15,15),b.y+rand(-15,15),rand(12,20));}
+if(mode==='target'&&score>=1000)endGame(true);if(mode==='timed'&&remaining<=0)endGame(false);updateHud();}
+function pathShape(kind,r){ctx.beginPath();if(kind===0){ctx.arc(0,0,r,0,Math.PI*2)}else if(kind===1){ctx.moveTo(0,r*.85);ctx.bezierCurveTo(-r*1.5,-r*.05,-r*.75,-r*1.25,0,-r*.55);ctx.bezierCurveTo(r*.75,-r*1.25,r*1.5,-r*.05,0,r*.85)}else if(kind===2){for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.48:r;let px=Math.cos(a)*rr,py=Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath()}else{let rr=r*.78;ctx.roundRect(-rr,-rr,rr*2,rr*2,r*.22)}}
+function drawBall(b,t){let wob=Math.sin(t*6+b.phase)*.045+b.squish;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.sin(t*1.7+b.phase)*.08);ctx.scale(1+wob,1-wob*.7);
+let r=b.r;ctx.shadowColor=b.rare?'#fff':b.c[0];ctx.shadowBlur=b.rare?23:12;
+let grad=ctx.createRadialGradient(-r*.35,-r*.42,r*.04,0,0,r*1.2);
+if(b.rare){grad.addColorStop(0,'#fff');grad.addColorStop(.25,'#fff3a8');grad.addColorStop(.5,'#ff9fd0');grad.addColorStop(.75,'#9beaff');grad.addColorStop(1,'#b99aff')}else{grad.addColorStop(0,'#fff');grad.addColorStop(.2,b.c[1]);grad.addColorStop(.68,b.c[0]);grad.addColorStop(1,shade(b.c[0],-28));}
+ctx.fillStyle=grad;pathShape(b.kind,r);ctx.fill();ctx.shadowBlur=0;ctx.globalAlpha=.68;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(-r*.3,-r*.42,r*.22,r*.105,-.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.32;ctx.beginPath();ctx.ellipse(r*.3,r*.32,r*.12,r*.07,.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+if(b.rare){ctx.font=Math.max(9,r*.42)+'px sans-serif';ctx.fillText('✦',r*.38,-r*.48)}ctx.restore();}
+function shade(hex,a){let n=parseInt(hex.slice(1),16),r=Math.max(0,Math.min(255,(n>>16)+a)),g=Math.max(0,Math.min(255,((n>>8)&255)+a)),b=Math.max(0,Math.min(255,(n&255)+a));return '#'+(1<<24|r<<16|g<<8|b).toString(16).slice(1)}
+function drawBackground(t){let th=themes[selectedTheme],g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,th.a);g.addColorStop(1,th.b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);for(let i=0;i<14;i++){let x=(i*83+Math.sin(t*.3+i)*18)%W,y=(i*59+Math.cos(t*.25+i)*24)%H;ctx.globalAlpha=selectedTheme===1?.23:.38;ctx.fillStyle=th.glow;ctx.beginPath();ctx.arc(x,y,(i%3)+1.5,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;}
+function frame(ts){requestAnimationFrame(frame);if(!running||paused||gameEnded)return;let dt=Math.min((ts-lastTime)/1000||0,.032);lastTime=ts;let t=ts/1000;if(mode==='timed'){remaining-=dt;if(remaining<=0){remaining=0;updateHud();endGame(false);return;}}drawBackground(t);
+for(let i=0;i<balls.length;i++){let b=balls[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.squish*=.88;if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx);b.squish=.15}else if(b.x>W-b.r){b.x=W-b.r;b.vx=-Math.abs(b.vx);b.squish=.15}if(b.y<b.r){b.y=b.r;b.vy=Math.abs(b.vy);b.squish=.15}else if(b.y>H-b.r){b.y=H-b.r;b.vy=-Math.abs(b.vy);b.squish=.15}
+for(let j=i+1;j<balls.length;j++){let o=balls[j],dx=o.x-b.x,dy=o.y-b.y,d=Math.hypot(dx,dy),min=b.r+o.r;if(d>0&&d<min){let nx=dx/d,ny=dy/d,over=(min-d)/2;b.x-=nx*over;b.y-=ny*over;o.x+=nx*over;o.y+=ny*over;let rel=(b.vx-o.vx)*nx+(b.vy-o.vy)*ny;if(rel>0){b.vx-=rel*nx;b.vy-=rel*ny;o.vx+=rel*nx;o.vy+=rel*ny;}b.squish=o.squish=.13;}}
+drawBall(b,t);}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=220*dt;p.vx*=.985;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.c;if(p.star){ctx.font=(p.r*3)+'px sans-serif';ctx.fillText('✦',p.x,p.y)}else{ctx.beginPath();ctx.arc(p.x,p.y,p.r*(p.life/p.max+.2),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;}
+for(let i=waves.length-1;i>=0;i--){let w=waves[i];w.life-=dt;w.r+=(w.max-w.r)*.18;if(w.life<=0){waves.splice(i,1);continue}ctx.globalAlpha=w.life/.35*.5;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(w.x,w.y,w.r,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;}
+spawnClock+=dt;if(spawnClock>1.35&&balls.length<25){spawnClock=0;addBall(rand(20,W-20),-18,rand(13,34));}updateHud();}
+function endGame(won){gameEnded=true;running=false;paused=false;showToast(won?'🎉 CLEAR!':'TIME UP!');setTimeout(()=>{showModal(won?'クリア！':'チャレンジ終了',`スコア：<b>${score}</b><br>弾けたグミ：<b>${popped}</b><br>${won?'目標スコア達成おめでとう！':'また挑戦してね！'}`)},650);}
+function showModal(title,body){$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').classList.remove('hidden');}
+function openBook(){let all=[];['まる','ハート','スター','スクエア'].forEach(k=>all.push(k));let rareNames=['レア・まる','レア・ハート','レア・スター','レア・スクエア'];let found=discovered.size;$('modalTitle').textContent='グミ図鑑';$('modalBody').innerHTML=`<p style="text-align:center;font-size:12px">発見した種類：<b>${found}/8</b></p><div class="collectionGrid">${all.map((k,i)=>`<div class="specimen ${discovered.has(k)?'':'locked'}"><span class="emoji">${discovered.has(k)?kindIcons[i]:'？'}</span>${k}</div>`).join('')}${rareNames.map((k,i)=>`<div class="specimen ${discovered.has(k)?'':'locked'}"><span class="emoji">${discovered.has(k)?'🌈':'？'}</span>${k}</div>`).join('')}</div><p style="font-size:11px;color:#9b829e">いろいろな形のグミを弾けさせて集めよう。虹色のレアグミは出現率が低いよ！</p>`;$('modal').classList.remove('hidden');}
+function setMode(m){mode=m;remaining=60;gameEnded=false;updateHud();document.querySelectorAll('[data-mode]').forEach(b=>b.style.outline=b.dataset.mode===m?'2px solid #ef83b0':'none');}
+function startGame(){if(gameEnded){score=combo=popped=0;balls=[];particles=[];waves=[];for(let i=0;i<16;i++)addBall();}gameEnded=false;running=true;paused=false;remaining=60;lastTime=performance.now();$('overlay').classList.add('hidden');$('pauseBtn').textContent='Ⅱ 停止';updateHud();tone(650,.1);}
+function changeTheme(){selectedTheme=(selectedTheme+1)%themes.length;let th=themes[selectedTheme];document.body.style.background=`linear-gradient(145deg,${th.a},${th.b})`;$('themeBtn').textContent='🎨 '+themes[selectedTheme].name;showToast(themes[selectedTheme].name+'テーマ');}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();if(!running||paused||gameEnded)return;let r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;waves.push({x,y,r:3,max:30,life:.25});let hit=false;for(let b of balls)if(Math.hypot(x-b.x,y-b.y)<b.r*1.3){b.squish=.28;hit=true;break;}popAt(x,y);});
+$('playBtn').onclick=startGame;
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$('modeBtn').onclick=()=>{$('overlay').classList.remove('hidden');$('playBtn').textContent='このモードであそぶ';};
+$('themeBtn').onclick=changeTheme;$('bookBtn').onclick=openBook;$('closeModal').onclick=()=>$('modal').classList.add('hidden');
+$('soundBtn').onclick=()=>{soundOn=!soundOn;$('soundBtn').textContent=soundOn?'♪ 音 ON':'♪ 音 OFF';if(soundOn)tone(650,.08)};
+$('pauseBtn').onclick=()=>{if(!running||gameEnded)return;paused=!paused;$('pauseBtn').textContent=paused?'▶ 再開':'Ⅱ 停止';if(!paused)lastTime=performance.now();};
+$('resetBtn').onclick=()=>{score=combo=popped=0;lastPop=0;balls=[];particles=[];waves=[];for(let i=0;i<16;i++)addBall();startGame();showToast('スタート！')};
+window.addEventListener('resize',resize);resize();setMode('relax');requestAnimationFrame(frame);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.error));
+}
+</script>
+</body>
+</html>
